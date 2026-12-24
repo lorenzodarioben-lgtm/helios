@@ -94,6 +94,7 @@ test("the film page: player, captions, transcript and the way back", async ({ pa
   const video = page.locator("video");
   await expect(video).toHaveJSProperty("controls", true); await expect(video).toHaveAttribute("playsinline", ""); await expect(video).toHaveJSProperty("autoplay", false);
   await expect(page.locator("#transcript")).toBeVisible(); expect(await overflow(page)).toBeLessThanOrEqual(0);
+  const box = await video.boundingBox(); expect(box.width / box.height).toBeCloseTo(16 / 9, 1); // no empty bands around the picture
   if (browserName === "firefox") await expect.poll(() => video.evaluate((v) => v.videoWidth || v.error?.code || 0)).not.toBe(0);
   const plays = await video.evaluate((v) => v.canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"'));
   if (plays) { // a browser without the H.264 decoder cannot open the file; checks/test_published.py reads its header instead
