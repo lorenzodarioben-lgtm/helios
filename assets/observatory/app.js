@@ -108,7 +108,7 @@
   $$(".navpanel a", nav).forEach((a) => a.addEventListener("click", () => dismissNav(false)));
   document.addEventListener("mousemove", (e) => {
     if (navHeld && e.clientX > 24 && !nav.contains(e.target)) navHeld = false;
-    if (e.clientX <= 4 && !nav.classList.contains("open")) hoverNav();
+    if (e.clientX <= 4 && !nav.classList.contains("open") && getComputedStyle(navToggle).display === "none") hoverNav(); // only where the rail is; narrow layouts have a button instead
   }, { passive: true });
   document.addEventListener("pointerdown", (e) => { if (nav.classList.contains("open") && e.target instanceof Node && !nav.contains(e.target)) setNav(false); });
 

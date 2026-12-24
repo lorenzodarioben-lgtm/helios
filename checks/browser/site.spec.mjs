@@ -82,6 +82,13 @@ test("works with the keyboard and without motion", async ({ browser }) => {
   await context.close();
 });
 
+test("the left edge opens the menu only where the rail is", async ({ page, isMobile }) => {
+  await page.goto(APP + "#scheduler?policy=compare&t=2.31"); await expect(page.locator("#sc-clock")).toHaveText("2.310");
+  await page.mouse.move(200, 300); await page.mouse.move(2, 300);
+  if (isMobile) { await page.waitForTimeout(600); await expect(page.locator("#nav")).not.toHaveClass(/open/); }
+  else await expect(page.locator("#nav")).toHaveClass(/open/);
+});
+
 test("the film page: player, captions, transcript and the way back", async ({ page, browserName, isMobile }) => {
   await page.goto("film/");
   const video = page.locator("video");
