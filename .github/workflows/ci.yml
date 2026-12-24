@@ -1,0 +1,104 @@
+name: checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Engine on Linux, all seven backends
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # The runner has fewer cores than the largest case has processes.
+      OMPI_MCA_rmaps_base_oversubscribe: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install GCC tools and Open MPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libopenmpi-dev openmpi-bin
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build
+      - name: Test, and check that nothing was left out
+        run: python3 checks/engine.py --build build
+      - name: Run the README example and expect its hash
+        run: |
+          ./build/helios render --backend openmp --threads 4 --scene showcase --width 320 --height 180 --spp 16 --output first.ppm | tee first.txt
+          grep -q hash=f4ed929905b57329 first.txt
+          python3 scripts/ppm_to_png.py first.ppm first.png
+
+  windows:
+    name: Engine on Windows, without MPI
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Build with the script from the README
+        run: |
+          g++ --version
+          ./scripts/build.ps1 -Configuration release
+      - name: Test
+        run: |
+          $exe = (Resolve-Path build-release/helios.exe).Path
+          ./build-release/helios_tests.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/validate_backends.py --exe $exe --openmp
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/validate_bvh.py --exe $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/validate_cli.py --exe $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+  published:
+    name: Evidence, numbers and links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Engine and evidence match the recorded hashes
+        run: python3 checks/evidence.py
+      - name: README, film and pictures
+        run: python3 -m unittest discover -s checks
+      - name: Observatory data and cursor
+        run: python3 -m unittest discover -s scripts/observatory
+
+  browsers:
+    name: Observatory and film page in browsers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          npm ci --prefix checks
+          cd checks && npx playwright install --with-deps chromium firefox
+      - name: Test
+        run: npm test --prefix checks

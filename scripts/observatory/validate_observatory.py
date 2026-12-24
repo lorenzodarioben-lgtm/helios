@@ -41,8 +41,10 @@ PATHLIKE = re.compile(r"^(\.\./showcase/|results/|assets/|docs/|scripts/|src/|in
 
 
 def git(*args):
-    return subprocess.run(["git", "-c", f"safe.directory={ROOT.as_posix()}", *args], cwd=ROOT,
-                          capture_output=True, text=True, encoding="utf-8").stdout
+    """Output of a Git command, or None when Git fails. An empty answer and no answer are different things."""
+    p = subprocess.run(["git", "-c", f"safe.directory={ROOT.as_posix()}", *args], cwd=ROOT,
+                       capture_output=True, text=True, encoding="utf-8")
+    return p.stdout if p.returncode == 0 else None
 
 
 class Checks:
@@ -121,10 +123,13 @@ def main():
                 changed.append(f["path"])
         C.add("protected evidence (src/include/tests/results) identical to pre-sprint snapshot", not changed,
               f"{len(files) - len(changed)}/{len(files)} files byte-identical" + (f"; changed: {changed[:5]}" if changed else ""))
-    diff = git("diff", "--name-only", FROZEN, "--", "src", "include", "tests").strip()
-    status = git("status", "--porcelain", "--", "src", "include", "tests", "results").strip()
-    C.add("frozen source src/include/tests identical to e2c13e2", not diff, diff or "no differences")
-    C.add("no uncommitted changes under src/include/tests/results", not status, status or "clean")
+    diff = git("diff", "--name-only", FROZEN, "--", "src", "include", "tests")
+    status = git("status", "--porcelain", "--", "src", "include", "tests", "results")
+    C.add("frozen source src/include/tests identical to e2c13e2", diff is not None and not diff.strip(),
+          "not checked: commit e2c13e2 is not in this clone; checks/evidence.py compares the same files by hash"
+          if diff is None else diff.strip() or "no differences")
+    C.add("no uncommitted changes under src/include/tests/results", status is not None and not status.strip(),
+          "not checked: git status failed" if status is None else status.strip() or "clean")
 
     # ------------------------------------------------------------------ data files
     D, errors = {}, []
@@ -249,7 +254,8 @@ def main():
           "; ".join(pv_bad) or f"{len(D['provenance']['chains'])} chains")
     sn_bad = []
     for s in D["snippets"]["snippets"]:
-        src = git("show", f"{FROZEN}:{s['file']}").splitlines()
+        src = git("show", f"{FROZEN}:{s['file']}")
+        src = (src or "").splitlines()
         if "\n".join(src[s["first_line"] - 1:s["last_line"]]).rstrip() != s["text"].rstrip():
             sn_bad.append(s["id"])
     C.add("source inspector excerpts identical to the frozen commit", not sn_bad, ", ".join(sn_bad) or f"{len(D['snippets']['snippets'])} snippets")

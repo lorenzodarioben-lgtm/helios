@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Tile · Helios</title>
+<meta name="description" content="A one-minute film about one image, seven ways to render it, and the last tile everything waits for.">
+<meta property="og:type" content="video.other">
+<meta property="og:title" content="HELIOS / The Last Tile">
+<meta property="og:description" content="One image, seven ways to render it, and the last tile everything waits for.">
+<meta property="og:url" content="https://lorenzodarioben-lgtm.github.io/helios/film/">
+<meta property="og:image" content="https://lorenzodarioben-lgtm.github.io/helios/film/poster.jpg">
+<meta property="og:video" content="https://lorenzodarioben-lgtm.github.io/helios/film/helios-the-last-tile.mp4">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' fill='none' stroke='%23c3821f' stroke-width='3'/></svg>">
+<style>
+:root { --paper: #f6f5f1; --ink: #1b1e21; --ink-2: #4a5259; --teal: #0d6c67; --rule: #c9ccca; --display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; --text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.6 var(--text); -webkit-text-size-adjust: 100%; }
+body { margin: 0 auto; max-width: 1360px; padding: clamp(20px, 3vw, 44px) clamp(18px, 4vw, 56px) 72px; }
+a { color: var(--teal); text-underline-offset: 0.2em; } a:hover { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 28px; margin-bottom: 22px; }
+h1 { margin: 0; font: 400 clamp(1.9rem, 4.4vw, 3.1rem)/1.1 var(--display); }
+nav { display: flex; flex-wrap: wrap; gap: 0 26px; } nav a { padding: 10px 0; }
+video { display: block; width: min(100%, max(460px, (100svh - 250px) * 16 / 9)); aspect-ratio: 16 / 9; background: #e6e9ea; }
+.after { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 40px; padding: 26px 0 0; }
+.after p { margin: 0; max-width: 54ch; color: var(--ink-2); }
+.go { display: inline-block; padding: 14px 24px; background: var(--ink); color: var(--paper); font: 400 1.25rem/1.2 var(--display); text-decoration: none; } .go:hover { background: var(--teal); color: #fff; }
+h2 { margin: 64px 0 18px; font: 400 1.7rem/1.2 var(--display); }
+ol { list-style: none; margin: 0; padding: 0; } ol li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 4px 24px; padding: 16px 0; border-top: 1px solid var(--rule); }
+ol time { font: 400 1.1rem/1.5 var(--display); } ol p { margin: 0; max-width: 72ch; } ol p + p { grid-column: 2; color: var(--ink-2); }
+.notes { max-width: 76ch; } .notes li { margin: 0 0 10px; }
+footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule); color: var(--ink-2); }
+@media (max-width: 640px) { ol li { grid-template-columns: minmax(0, 1fr); } ol p + p { grid-column: 1; } .go { width: 100%; text-align: center; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>HELIOS / The Last Tile</h1>
+  <nav aria-label="Helios"><a href="../assets/observatory/">Observatory</a><a href="https://github.com/lorenzodarioben-lgtm/helios">Source</a></nav>
+</header>
+<main>
+  <video controls playsinline preload="metadata" poster="poster.webp" width="1920" height="1080" aria-describedby="transcript">
+    <source src="helios-the-last-tile.mp4" type="video/mp4">
+    <track kind="captions" srclang="en" label="Sound and on-screen text" src="captions.vtt">
+    <p>This browser cannot play the film. <a href="helios-the-last-tile.mp4">Download it (MP4)</a>.</p>
+  </video>
+  <div class="after">
+    <p>The race in this film is a recording. You can stop it at the same moment, scrub it and step through every tile.</p>
+    <a class="go" href="../assets/observatory/#scheduler?policy=compare&amp;t=2.31">Replay the race</a>
+  </div>
+
+  <h2 id="transcript">What happens, and what you hear</h2>
+  <p>There is no speech. Everything the film says is on screen; the sound follows it.</p>
+  <ol>
+    <li><time>0:00</time><p>A blurred reflection. The view widens thirtyfold: the reflection sits inside a small sphere, which sits inside a glass sphere, in a ring of metal and glass. A grid divides the picture and one tile is marked. Title: HELIOS, The Last Tile.</p><p>Air falling in pitch, then three notes of struck glass.</p></li>
+    <li><time>0:06</time><p>“Light, one sample at a time.” The same view with 1, 2, 4 and on to 256 samples in every pixel. An enlargement of the light under the glass sphere shows the noise settling.</p><p>Noise that halves in power with every doubling, while a scale climbs through it.</p></li>
+    <li><time>0:12</time><p>“144 equal tiles. Unequal work.” Every tile shows how long it took: 2.4 milliseconds for the quickest, 80.4 for the slowest. The grid lands in the Workload Microscope of the Observatory, where a pointer reads single tiles.</p><p>Small ticks, two glass notes.</p></li>
+    <li><time>0:18</time><p>“Half the picture each.” Two workers, 72 tiles each, at a quarter of real speed. After 0.889 seconds worker 1 is out of work. Worker 2 has 55 tiles still to go.</p><p>One pulse per finished tile, worker 1 on the left and worker 2 on the right. The left side falls silent.</p></li>
+    <li><time>0:24</time><p>“Two workers. Three ways to share.” Three recorded runs on one clock: fixed halves, one tile at a time, shrinking batches. The clock stops at 2.31 seconds. Two pictures are complete. “26 tiles left.”</p><p>Three streams of pulses. At 2.31 everything stops.</p></li>
+    <li><time>0:32</time><p>“The last tile decides.” One worker finishes the remaining tiles. The fixed split ends at 3.38 seconds, the others at 2.30 and 2.28. The last tile grows until it fills the frame.</p><p>A single pulse, then one clear note for the last tile.</p></li>
+    <li><time>0:35</time><p>“Seven ways to share the work.” Seven strips slide together, each cut from the output of a different backend: sequential, OpenMP, MPI static, MPI dynamic, hybrid static, hybrid dynamic, hybrid adaptive. The seams vanish. “Not one pixel different.”</p><p>Seven voices out of tune slide into one chord.</p></li>
+    <li><time>0:42</time><p>“The same picture, in real time.” One thread needs 3.93 seconds, eight threads need 1.32. “2.97× faster on four cores.”</p><p>Two tones, held for exactly those seconds.</p></li>
+    <li><time>0:50</time><p>The opening page of the Observatory, with its liquid cursor crossing a metal and a glass sphere. The camera then moves around the ring of spheres. “Replay the race.” The address: lorenzodarioben-lgtm.github.io/helios. Lorenzo Dario Ben.</p><p>Water, and the first chord again, complete.</p></li>
+  </ol>
+
+  <h2>What is measured and what is staged</h2>
+  <ul class="notes">
+    <li>Tile times, counts and clocks in the race are the saved recordings of three separate runs of the imbalanced scene (256 × 144, 192 samples per pixel). They ran one after another and are set on one clock here. The static run records no dispatches, so its replay is rebuilt from its saved tile times.</li>
+    <li>3.93 and 1.32 seconds are medians of seven runs from another experiment on the same scene, on an Intel Core i7-11370H with four cores and eight threads.</li>
+    <li>The seven strips come from seven files rendered for this film. The files are identical to the byte, and the shot shows them without any grading.</li>
+    <li>The other pictures are presentation renders by the same engine. They were not timed. The opening, the sample ladder and the closing move have a mild contrast and colour grade, and the closing move is also denoised between frames.</li>
+    <li>The sound is synthesised from the same recordings. The whole film can be rebuilt with <a href="https://github.com/lorenzodarioben-lgtm/helios/tree/main/scripts/film">scripts/film</a>.</li>
+  </ul>
+</main>
+<footer>© 2026 Lorenzo Dario Ben. All rights reserved. Made for SIT315 Concurrent Programming at Deakin University. The <a href="https://youtu.be/HrEtUrKpa7U">15-minute walkthrough</a> explains the project in full.</footer>
+</body>
+</html>

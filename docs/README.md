@@ -15,6 +15,8 @@
 | [ENVIRONMENT.md](ENVIRONMENT.md) | The test machine and toolchain |
 | [BUILD_REPRODUCIBILITY.md](BUILD_REPRODUCIBILITY.md) | Rebuild reproducibility of the release binaries |
 | [OBSERVATORY_ARCHITECTURE.md](OBSERVATORY_ARCHITECTURE.md) | How the Observatory reads and verifies the recorded evidence |
+| [Film and pictures](../scripts/film/README.md) | How the film and the README pictures are made from the recorded runs |
+| [Checks](../checks/README.md) | What the workflow verifies, and what needs the full archive |
 | [DEFENCE_NOTES.md](DEFENCE_NOTES.md) | Design decisions and answers to likely technical questions |
 
 ## Coursework records

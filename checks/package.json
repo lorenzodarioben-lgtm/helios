@@ -1,0 +1,8 @@
+{
+  "name": "helios-checks",
+  "private": true,
+  "type": "module",
+  "description": "Browser checks for the Observatory and the film page",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.64.0" }
+}

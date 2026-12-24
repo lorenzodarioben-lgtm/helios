@@ -23,3 +23,8 @@ __pycache__/
 
 # Development evidence of the cursor lab (captures, logs, measurements) stays local
 /labs/liquid-cursor/evidence/
+
+# Browser checks
+/checks/node_modules/
+/checks/test-results/
+/checks/playwright-report/

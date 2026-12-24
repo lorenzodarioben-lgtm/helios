@@ -1,0 +1,191 @@
+{
+ "experiment": "20260928T103934Z-edc10839",
+ "scene": "imbalanced",
+ "tiles": 144,
+ "alignment": "Each run starts at t = 0 on one real-time axis. The runs are separate executions (median-time block of each policy), not simultaneous.",
+ "runs": {
+  "static": {
+   "run_id": "imbalanced-medium-mpi-static-r3-t1-co-b1",
+   "wall_seconds": 3.377259,
+   "last_tile_end": 3.376178,
+   "assignments": null,
+   "tiles_per_worker": {
+    "1": 72,
+    "2": 72
+   }
+  },
+  "dynamic": {
+   "run_id": "imbalanced-medium-mpi-dynamic-r3-t1-all-b0",
+   "wall_seconds": 2.300859,
+   "last_tile_end": 2.300733,
+   "assignments": 144,
+   "tiles_per_worker": {
+    "1": 73,
+    "2": 71
+   }
+  },
+  "adaptive": {
+   "run_id": "imbalanced-medium-hybrid-adaptive-r3-t1-all-b5",
+   "wall_seconds": 2.284811,
+   "last_tile_end": 2.284666,
+   "assignments": 73,
+   "tiles_per_worker": {
+    "1": 72,
+    "2": 72
+   }
+  }
+ },
+ "static_worker_end": {
+  "1": 0.888628,
+  "2": 3.376178
+ },
+ "worker_ratio": 3.8,
+ "last_tile": 143,
+ "left_at_freeze": [
+  118,
+  119,
+  120,
+  121,
+  122,
+  123,
+  124,
+  125,
+  126,
+  127,
+  128,
+  129,
+  130,
+  131,
+  132,
+  133,
+  134,
+  135,
+  136,
+  137,
+  138,
+  139,
+  140,
+  141,
+  142,
+  143
+ ],
+ "moments": [
+  {
+   "id": "first-worker-stops",
+   "t": 0.889,
+   "url": "https://lorenzodarioben-lgtm.github.io/helios/assets/observatory/#scheduler?policy=compare&t=0.889",
+   "state": {
+    "static": {
+     "done": 89,
+     "left": 55,
+     "by_worker": {
+      "1": 72,
+      "2": 17
+     }
+    },
+    "dynamic": {
+     "done": 88,
+     "left": 56,
+     "by_worker": {
+      "1": 45,
+      "2": 43
+     }
+    },
+    "adaptive": {
+     "done": 90,
+     "left": 54,
+     "by_worker": {
+      "1": 45,
+      "2": 45
+     }
+    }
+   }
+  },
+  {
+   "id": "tiles-left",
+   "t": 2.31,
+   "url": "https://lorenzodarioben-lgtm.github.io/helios/assets/observatory/#scheduler?policy=compare&t=2.31",
+   "state": {
+    "static": {
+     "done": 118,
+     "left": 26,
+     "by_worker": {
+      "1": 72,
+      "2": 46
+     }
+    },
+    "dynamic": {
+     "done": 144,
+     "left": 0,
+     "by_worker": {
+      "1": 73,
+      "2": 71
+     }
+    },
+    "adaptive": {
+     "done": 144,
+     "left": 0,
+     "by_worker": {
+      "1": 72,
+      "2": 72
+     }
+    }
+   }
+  },
+  {
+   "id": "final-tile",
+   "t": 3.36,
+   "url": "https://lorenzodarioben-lgtm.github.io/helios/assets/observatory/#scheduler?policy=compare&t=3.36",
+   "state": {
+    "static": {
+     "done": 143,
+     "left": 1,
+     "by_worker": {
+      "1": 72,
+      "2": 71
+     }
+    },
+    "dynamic": {
+     "done": 144,
+     "left": 0,
+     "by_worker": {
+      "1": 73,
+      "2": 71
+     }
+    },
+    "adaptive": {
+     "done": 144,
+     "left": 0,
+     "by_worker": {
+      "1": 72,
+      "2": 72
+     }
+    }
+   }
+  }
+ ],
+ "workload": {
+  "experiment": "20260928T102644Z-100e1393",
+  "cheapest_tile": 0,
+  "cheapest_ms": 2.3844,
+  "dearest_tile": 74,
+  "dearest_ms": 80.4273,
+  "ratio": 33.73
+ },
+ "scaling": {
+  "experiment": "20260928T102644Z-100e1393",
+  "sequential_s": 3.9328,
+  "openmp8_s": 1.3228,
+  "speedup": 2.973,
+  "runs": 7
+ },
+ "backends": [
+  "Sequential",
+  "OpenMP",
+  "MPI static",
+  "MPI dynamic",
+  "Hybrid static",
+  "Hybrid dynamic",
+  "Hybrid adaptive"
+ ]
+}

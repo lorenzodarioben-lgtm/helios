@@ -81,28 +81,44 @@
     { id: "defence", num: "09", title: "Technical Q&A", key: "0" },
   ];
   const nav = $("#nav"), main = $("#main");
-  nav.innerHTML = `<div class="rail" aria-hidden="true"><span class="rail-mark"></span><span class="rail-ticks">${SECTIONS.map((s) => `<i data-id="${s.id}"></i>`).join("")}</span></div>
-    <div class="navpanel"><div class="brand"><b>HELIOS</b><span class="edge">Observatory</span></div>
+  nav.innerHTML = `<button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="navpanel">Sections</button><div class="rail" aria-hidden="true"><span class="rail-mark"></span><span class="rail-ticks">${SECTIONS.map((s) => `<i data-id="${s.id}"></i>`).join("")}</span></div>
+    <div class="navpanel" id="navpanel"><div class="brand"><b>HELIOS</b><span class="edge">Observatory</span></div>
     ${SECTIONS.map((s) => `<a href="#${s.id}" data-id="${s.id}"><span class="n">${s.num}</span><span class="t">${esc(s.title)}</span><kbd>${s.key}</kbd></a>`).join("")}
     <div class="navfoot edge">Keys 1–9, 0 jump · P guided tour · T trace<br>Offline · data built ${esc(D.about.build_utc.slice(0, 16).replace("T", " "))} UTC</div></div>`;
-  let navTimer = null;
-  const openNav = () => { clearTimeout(navTimer); nav.classList.add("open"); };
-  const closeNav = (delay = 350) => { clearTimeout(navTimer); navTimer = setTimeout(() => { if (!nav.contains(document.activeElement)) nav.classList.remove("open"); }, delay); };
-  $(".rail", nav).addEventListener("mouseenter", openNav);
+  let navTimer = null, navHeld = false; // navHeld: just dismissed; hovering must not reopen it until the pointer has left
+  const navToggle = $("#nav-toggle", nav);
+  const setNav = (on) => { clearTimeout(navTimer); nav.classList.toggle("open", on); navToggle.setAttribute("aria-expanded", String(on)); };
+  const openNav = () => setNav(true);
+  const hoverNav = () => { if (!navHeld) openNav(); };
+  const closeNav = (delay = 350) => { clearTimeout(navTimer); navTimer = setTimeout(() => { if (!nav.contains(document.activeElement)) setNav(false); }, delay); };
+  // Close at once. Focus that was inside the panel goes to the page (or back to the phone button), never to a hidden link.
+  const dismissNav = (toPage = true) => {
+    const had = nav.contains(document.activeElement);
+    navHeld = true;
+    if (had) { if (toPage) (navToggle.offsetWidth ? navToggle : main).focus({ preventScroll: true }); else document.activeElement.blur(); }
+    setNav(false);
+  };
+  $(".rail", nav).addEventListener("mouseenter", hoverNav);
   $(".rail", nav).addEventListener("click", openNav);
-  $(".navpanel", nav).addEventListener("mouseenter", openNav);
+  $(".navpanel", nav).addEventListener("mouseenter", hoverNav);
+  navToggle.addEventListener("click", () => { if (nav.classList.contains("open")) dismissNav(); else { openNav(); $(".navpanel a", nav).focus({ preventScroll: true }); } });
   nav.addEventListener("mouseleave", () => closeNav());
-  nav.addEventListener("focusin", openNav);
+  nav.addEventListener("focusin", (e) => { if (e.target !== navToggle) openNav(); });
   nav.addEventListener("focusout", () => closeNav(160));
-  $$(".navpanel a", nav).forEach((a) => a.addEventListener("click", () => { a.blur(); nav.classList.remove("open"); }));
-  document.addEventListener("mousemove", (e) => { if (e.clientX <= 4 && !nav.classList.contains("open")) openNav(); }, { passive: true });
-  document.addEventListener("pointerdown", (e) => { if (nav.classList.contains("open") && e.target instanceof Node && !nav.contains(e.target)) nav.classList.remove("open"); });
+  $$(".navpanel a", nav).forEach((a) => a.addEventListener("click", () => dismissNav(false)));
+  document.addEventListener("mousemove", (e) => {
+    if (navHeld && e.clientX > 24 && !nav.contains(e.target)) navHeld = false;
+    if (e.clientX <= 4 && !nav.classList.contains("open")) hoverNav();
+  }, { passive: true });
+  document.addEventListener("pointerdown", (e) => { if (nav.classList.contains("open") && e.target instanceof Node && !nav.contains(e.target)) setNav(false); });
 
   SECTIONS.forEach((s) => main.appendChild(h(`<section class="section" id="sec-${s.id}" aria-labelledby="h-${s.id}"></section>`)));
   const R = {}; // section controllers: {render(el, params), update(params), toggle(), leave()}
   let current = null;
   function parseHash() {
-    const raw = decodeURIComponent(location.hash.replace(/^#/, "")) || "overview";
+    let raw = location.hash.replace(/^#/, "");
+    try { raw = decodeURIComponent(raw); } catch (e) { /* a stray % in a hand-typed link: use it as it is */ }
+    raw = raw || "overview";
     const [rawId, qs] = raw.split("?");
     const id = rawId === "qna" ? "defence" : rawId;
     const params = Object.fromEntries(new URLSearchParams(qs || ""));
@@ -125,6 +141,7 @@
     else if (R[id].update) R[id].update(params);
     if (changed) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); window.scrollTo(0, 0); }
     current = id;
+    if (R[id].arrive) R[id].arrive(params, changed);
     requestAnimationFrame(() => inkSwitch(el));
     updatePresentHud();
   }
@@ -158,11 +175,12 @@
     <h3>Keys</h3><p>1 Overview · 2 Render · 3 Workload · 4 Scheduler · 5 Hardware · 6 Performance · 7 Correctness · 8 Stress · 9 Provenance · 0 Technical Q&A · P guided tour · T trace inspector (Scheduler Lab) · Space play/pause · ←/→ in the guided tour · Esc close</p>
     <h3>Reproduce</h3><p>Live check (about 10 s, temp directory only): ${copyPath("scripts/helios_demo.ps1")} runs the core tests and backend validator, renders hybrid-adaptive and sequential with the same settings and compares hashes.
     Rebuild this page's data: ${copyPath("scripts/observatory/build_observatory.py")} · validate: ${copyPath("scripts/observatory/validate_observatory.py")}</p>
-    <p>Machine-readable capsule: ${copyPath("assets/observatory/data/experiment_capsule.json")}</p><p class="edge" style="margin-top:22px">${esc(CREDIT)}</p>`;
+    <p>Machine-readable capsule: ${copyPath("assets/observatory/data/experiment_capsule.json")}</p>
+    <h3>Film</h3><p><a href="../../film/">The Last Tile</a>, one minute with sound: the scheduler comparison from this Observatory, told as a race.</p><p class="edge" style="margin-top:22px">${esc(CREDIT)}</p>`;
   const aboutBtn = $("#btn-about"), scrim = $("#about-scrim");
   function openAbout() {
     about.classList.add("open"); aboutBtn.setAttribute("aria-expanded", "true");
-    scrim.hidden = false; document.body.classList.add("about-open"); nav.classList.remove("open");
+    scrim.hidden = false; document.body.classList.add("about-open"); setNav(false);
     about.focus({ preventScroll: true });
   }
   function closeAbout(restoreFocus = true) {
@@ -192,6 +210,8 @@
     provenance: "Every headline number traced from source commit to report table.",
     defence: "Design decisions, trade-offs and lessons, each answer linked to its evidence.",
   };
+  const media = (scene, w) => `media/gallery/${scene}-${w}.webp`; // small versions of the gallery renders (scripts/film/stills.py)
+  const heroSrc = (g) => (window.matchMedia("(max-width: 900px)").matches ? media(g.scene, 1600) : g.image);
   const THUMB = { render: "reflective", workload: "imbalanced", scheduler: "scheduler_stress", hardware: "bvh_stress", performance: "uniform", correctness: "showcase", stress: "scheduler_stress", provenance: "showcase", defence: "reflective" };
   R.overview = {
     render(el, params) {
@@ -200,7 +220,7 @@
       el.innerHTML = `<div class="hero" id="hero" data-cursor-media="zone"${/^[ac]$/.test(new URLSearchParams(location.search).get("hero") || "") ? ` data-wash="${new URLSearchParams(location.search).get("hero")}"` : ""}></div>
         <section class="index" aria-labelledby="idx-h"><div class="index-head"><h2 id="idx-h">One engine, examined from nine angles.</h2>
           <p>Every page is built from saved evidence: formal Protocol V2 runs on the frozen source, labelled diagnostic and historical runs, and real renders. Nothing here is rerun or typed in by hand.</p></div>
-          <ol class="toc">${SECTIONS.slice(1).map((s) => { const g = G.find((x) => x.scene === THUMB[s.id]) || G[0]; return `<li><a href="#${s.id}" data-route="${s.id}"><span class="n">${s.num}</span><span class="t">${esc(s.title)}</span><span class="d">${esc(EXPLORE[s.id])}</span><kbd class="k edge">${s.key}</kbd><img class="thumb" data-src="${esc(g.image)}" alt="" decoding="async"></a></li>`; }).join("")}</ol>
+          <ol class="toc">${SECTIONS.slice(1).map((s) => { const g = G.find((x) => x.scene === THUMB[s.id]) || G[0]; return `<li><a href="#${s.id}" data-route="${s.id}"><span class="n">${s.num}</span><span class="t">${esc(s.title)}</span><span class="d">${esc(EXPLORE[s.id])}</span><kbd class="k edge">${s.key}</kbd><img class="thumb" data-src="${esc(media(g.scene, 960))}" alt="" decoding="async"></a></li>`; }).join("")}</ol>
           <div class="index-foot"><span class="edge">Frozen source ${esc(D.about.frozen_source.slice(0, 7))} · strong scaling ${esc(O.strong_experiment)} · sequential median ${sec(O.sequential_median)}</span>
           <a class="act" href="#overview?panel=close" data-route="overview?panel=close"><span>Closing frame</span>${ICON.arrow}</a></div></section>`;
       $$(".toc a", el).forEach((a) => { const load = () => { const t = $(".thumb", a); if (!t.src) t.src = t.dataset.src; }; a.addEventListener("mouseenter", load); a.addEventListener("focus", load); });
@@ -236,7 +256,7 @@
         return;
       }
       const ev = (m, cls2, inner, detail = esc(m.detail)) => `<li class="${cls2}"><a href="#${esc(m.route)}" data-route="${esc(m.route)}">${inner}<div class="edge">${cls(m.classification)} ${detail}</div></a></li>`;
-      hero.innerHTML = `<div class="hero-stage" aria-hidden="true">${this.frames.map((g, i) => `<div class="hero-frame${i === 0 ? " on" : ""}"><img src="${esc(g.image)}" alt="" decoding="async"></div>`).join("")}</div>
+      hero.innerHTML = `<div class="hero-stage" aria-hidden="true">${this.frames.map((g, i) => `<div class="hero-frame${i === 0 ? " on" : ""}"><img ${i === 0 ? "src" : "data-src"}="${esc(heroSrc(g))}" alt="" decoding="async"></div>`).join("")}</div>
         <div class="hero-scrim"></div>
         <div class="hero-copy"><h1 class="wordmark" id="h-overview">${esc(O.title)}</h1><p class="hero-sub">${esc(O.subtitle)}</p>
           <p class="hero-tag">${esc(O.tagline)}</p><p class="hero-desc">${esc(O.description)}</p><p class="hero-credit edge">${esc(CREDIT)}</p></div>
@@ -278,6 +298,7 @@
     showFrame(i) {
       const hero = $("#hero", this.el), g = this.frames[i], frames = $$(".hero-frame", hero), im = $("img", frames[i]);
       // a change of render waits until the next image is decoded; the first frame is labelled immediately
+      if (im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; }
       if (this.fi !== i && (!im.complete || !im.naturalWidth)) { im.decode?.().then(() => { if (this.fi !== i) this.showFrame(i); }).catch(() => {}); return; }
       const prev = frames[this.fi];
       if (prev && this.fi !== i) { prev.classList.add("out"); clearTimeout(prev.outT); prev.outT = setTimeout(() => prev.classList.remove("out"), 1100); }
@@ -289,7 +310,10 @@
       $("#hc-scene", hero).setAttribute("aria-label", `Showing the ${name} render, ${i + 1} of ${this.frames.length}`);
       $("#hc-n", hero).textContent = pad(i + 1);
       $("#hc-meta", hero).textContent = `Real render · ${g.width}×${g.height} · ${g.spp} SPP · presentation`;
-      const next = $("img", frames[(i + 1) % frames.length]); next.decode?.().catch(() => {});
+      const next = $("img", frames[(i + 1) % frames.length]);
+      const fetchNext = () => { if (next.dataset.src) { next.src = next.dataset.src; delete next.dataset.src; } next.decode?.().catch(() => {}); };
+      if (REDUCED) return; // no montage: the other renders load only when asked for
+      if (im.complete) fetchNext(); else im.addEventListener("load", fetchNext, { once: true });
     },
     // 4.6 s per render, 0.9 s crossfade (styles.css); static under reduced motion, with the ticks for manual changes
     start() {
@@ -319,7 +343,7 @@
       const G = D.scenes.gallery, C = D.convergence;
       el.innerHTML = opener("render", "Render Lab", "One renderer, seven execution paths. Every image here is its unmodified output.", `Frozen engine ${mono(D.about.frozen_source.slice(0, 7))} · presentation renders`) +
         `<div class="g g-main" data-in style="--i:3"><div><div class="frame" data-cursor-media><img id="rl-img" src="${esc(G[0].image)}" alt="Helios render"></div><div class="frame-edge"><span class="edge" id="rl-edge"></span><span id="rl-cls"></span></div>
-          <div class="filmstrip" id="rl-thumbs">${G.map((g) => `<button class="film" data-scene="${esc(g.scene)}" aria-pressed="false"><img src="${esc(g.image)}" alt="${esc(g.scene)} render" loading="lazy" data-cursor-media><span class="edge">${esc(g.scene)}</span></button>`).join("")}</div></div>
+          <div class="filmstrip" id="rl-thumbs">${G.map((g) => `<button class="film" data-scene="${esc(g.scene)}" aria-pressed="false"><img src="${esc(media(g.scene, 960))}" alt="${esc(g.scene)} render" loading="lazy" data-cursor-media><span class="edge">${esc(g.scene)}</span></button>`).join("")}</div></div>
           <div class="rl-meta" id="rl-info"></div></div>
         <section class="band" data-in style="--i:4" id="cv-band"><div class="band-head"><div><h2>Monte Carlo convergence</h2>
           <p>Nine separate renders of the same scene, camera, seed, depth and resolution. Only the samples per pixel change: no interpolation, no denoising. ${cls("PRESENTATION")}</p></div>
@@ -343,7 +367,8 @@
         b.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); this.pick(Math.max(0, Math.min(this.C.frames.length - 1, (this.side ? this.pair[1] : this.idx) + d))); $$("#cv-scale button", this.el)[this.side ? this.pair[1] : this.idx].focus(); } });
       });
       this.pipe(3);
-      this.frames = C.frames.map((f) => img(f.image));
+      const preload = () => { this.frames = this.frames || C.frames.map((f) => img(f.image)); };
+      if ("IntersectionObserver" in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); preload(); } }, { rootMargin: "300px" }); io.observe($("#cv-band", el)); } else preload();
       this.idx = Math.max(0, C.frames.findIndex((f) => String(f.spp) === String(params.spp || "")));
       this.pair = [0, C.frames.length - 1]; this.split = 50;
       this.side = false; this.center = [640, 360];
@@ -386,7 +411,7 @@
       $$("#cv-scale button", this.el).forEach((b, i) => b.setAttribute("aria-current", String(i === cur)));
       if (!this.side) {
         const f = C.frames[this.idx];
-        box.innerHTML = `<div class="frame cv-view" id="cv-view"><img id="cv-img" src="${esc(f.image)}" alt="Reflective scene at ${f.spp} samples per pixel"><span class="spp-tag">${f.spp} SPP</span><div class="loupe-box" id="cv-box"></div></div>`;
+        box.innerHTML = `<div class="frame cv-view" id="cv-view"><img id="cv-img" loading="lazy" src="${esc(f.image)}" alt="Reflective scene at ${f.spp} samples per pixel"><span class="spp-tag">${f.spp} SPP</span><div class="loupe-box" id="cv-box"></div></div>`;
         $("#cv-note", this.el).textContent = `frame ${this.idx + 1} of ${C.frames.length}`;
       } else {
         const [a, b] = this.pair, opts = (sel) => C.frames.map((x, i) => `<option value="${i}" ${i === sel ? "selected" : ""}>${x.spp} SPP</option>`).join("");
@@ -466,7 +491,7 @@
             <div class="legend" id="wm-legend"></div></div>
           <div><div class="inspector" id="wm-detail" aria-live="polite"></div>
             <div class="insight"><div class="fig">${S.ratio.toFixed(1)}<span>×</span></div><div class="fig-label">the most expensive tile (#${S.dearest_tile}, ${S.dearest_ms.toFixed(1)} ms) against the cheapest (#${S.cheapest_tile}, ${S.cheapest_ms.toFixed(1)} ms)</div></div>
-            <div class="hist" style="margin-top:36px"><h3 class="h">Distribution of tile compute time</h3><div id="wm-hist"></div><p class="tiny muted">Log-spaced bins; hover a bin to isolate its tiles. Median ${S.median_ms.toFixed(1)} ms, total ${(S.total_ms / 1000).toFixed(3)} s.</p></div></div>
+            <div class="hist" style="margin-top:36px"><h3 class="h">Distribution of tile compute time</h3><div id="wm-hist"></div><p class="tiny muted">Log-spaced bins; hover over or tap a bin to isolate its tiles. Median ${S.median_ms.toFixed(1)} ms, total ${(S.total_ms / 1000).toFixed(3)} s.</p></div></div>
           <svg class="leaders" id="wm-lead" aria-hidden="true"><path d=""/><circle r="3.5" cx="-9" cy="-9"/></svg></div>
         <section class="rule-top" data-in style="--i:4; margin-top:64px"><div class="band-head" style="margin-bottom:6px"><div><h2 class="h" style="font-size:1.9rem">Why static partitions cap the speedup</h2>
           <p>Equal-count contiguous ranges (OpenMP static, static MPI, hybrid static). The busiest range sets the time, even with perfectly efficient workers.</p></div>
@@ -593,15 +618,16 @@
       const X = (val) => (Math.log(val) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * w;
       const S = this.Wd.summary;
       const svg = `<svg viewBox="-8 -10 ${w + 16} ${hh + 48}" role="img" aria-label="Histogram of tile compute times">
-        ${bins.map((b, i) => `<g class="hist-bin" data-i="${i}"><rect x="${i * bw + 1}" y="${hh - b.length / mx * hh}" width="${bw - 2}" height="${b.length / mx * hh}" fill="${ramp((i + 0.5) / nb)}"></rect>
+        ${bins.map((b, i) => `<g class="hist-bin" data-i="${i}" tabindex="0" role="button" aria-label="${b.length} tiles between ${edges[i].toFixed(1)} and ${edges[i + 1].toFixed(1)} ms"><rect x="${i * bw + 1}" y="${hh - b.length / mx * hh}" width="${bw - 2}" height="${b.length / mx * hh}" fill="${ramp((i + 0.5) / nb)}"></rect>
           <rect x="${i * bw}" y="0" width="${bw}" height="${hh}" fill="transparent"></rect><text x="${i * bw + bw / 2}" y="${hh - b.length / mx * hh - 4}" text-anchor="middle" font-size="9">${b.length || ""}</text></g>`).join("")}
         <line x1="0" x2="${w}" y1="${hh}" y2="${hh}" stroke="${INK4}"/>
         ${[["min", S.cheapest_ms], ["median", S.median_ms], ["max", S.dearest_ms]].map(([l, val]) => `<line x1="${X(val)}" x2="${X(val)}" y1="-4" y2="${hh + 5}" stroke="${l === "max" ? INK : INK3}" stroke-dasharray="3 3"/>
           <text x="${Math.min(w - 16, Math.max(16, X(val)))}" y="${hh + 19}" text-anchor="middle" font-size="10">${l}</text><text x="${Math.min(w - 16, Math.max(16, X(val)))}" y="${hh + 32}" text-anchor="middle" font-size="10" class="mono-t">${val.toFixed(1)} ms</text>`).join("")}</svg>`;
       $("#wm-hist", this.el).innerHTML = svg;
       $$("#wm-hist .hist-bin", this.el).forEach((g) => {
-        g.addEventListener("mouseenter", () => { this.hi = new Set(bins[+g.dataset.i].map((t) => t.id)); this.draw(); });
-        g.addEventListener("mouseleave", () => { this.hi = null; this.draw(); });
+        const show = () => { this.hi = new Set(bins[+g.dataset.i].map((t) => t.id)); this.draw(); }, clear = () => { this.hi = null; this.draw(); };
+        g.addEventListener("mouseenter", show); g.addEventListener("mouseleave", clear);
+        g.addEventListener("focus", show); g.addEventListener("blur", clear); g.addEventListener("click", show);
       });
     },
     parts() {
@@ -622,7 +648,7 @@
     const ev = new Set([0, P.derived_end_seconds]);
     P.tiles.forEach((t) => { ev.add(t.s); ev.add(t.e); });
     P.batches.forEach((b) => { ev.add(b.dispatched); ev.add(b.received); });
-    prep[p] = { P, byW, events: Array.from(ev).sort((a, b) => a - b), end: P.derived_end_seconds, batchOf: (t) => (t.b >= 0 ? P.batches[t.b] : null) };
+    prep[p] = { policy: p, P, byW, events: Array.from(ev).sort((a, b) => a - b), end: P.derived_end_seconds, batchOf: (t) => (t.b >= 0 ? P.batches[t.b] : null) };
   });
   function tileState(t, time) { if (time < t.a) return 0; if (time < t.s) return 1; if (time < t.e) return 2; return 3; }
   function workerAt(pp, w, time) {
@@ -632,15 +658,16 @@
     const assigned = list.filter((t) => t.a <= time).length;
     const busy = list.reduce((s, t) => s + Math.max(0, Math.min(time, t.e) - t.s) * (t.s < time), 0);
     const last = list[list.length - 1].e;
-    let status = cur ? "RENDERING" : time >= last ? (this.policy === "static" && time < pp.end ? "IDLE" : "DONE") : "WAITING";
+    let status = cur ? "RENDERING" : time >= last ? (pp.policy === "static" && time < pp.end ? "IDLE" : "DONE") : "WAITING";
     if (!cur && time < last && pp.P.batches.length) {
       const nextT = list.find((t) => t.s > time);
       if (nextT && nextT.a > time) status = "WAITING";
     }
     return { cur, done: done.length, assigned, busy, last, status, batch: cur ? pp.batchOf(cur) : null };
   }
+  // `moving`: only a running replay flashes a tile as it completes; in a paused frame finished tiles must look finished.
   // Presentation of the recorded trace only: every pulse, develop and loop is keyed to a recorded time (a, s, e, dispatched).
-  function drawGrid(ctx, pp, time, bg, x0, y0, T, labels) {
+  function drawGrid(ctx, pp, time, bg, x0, y0, T, labels, moving) {
     ctx.fillStyle = "#fbfbfa"; ctx.fillRect(x0, y0, 16 * T, 9 * T);
     const pulses = [];
     pp.P.tiles.forEach((t) => {
@@ -654,7 +681,7 @@
       if (st === 2) { ctx.strokeStyle = AMBER; ctx.lineWidth = Math.max(2, T * 0.05); ctx.strokeRect(x + 1, y + 1, s - 2, s - 2); }
       else {
         const age = time - t.e;
-        if (age < 0.06) { ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - age / 0.06)})`; ctx.fillRect(x, y, s, s); }
+        if (moving && age < 0.06) { ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - age / 0.06)})`; ctx.fillRect(x, y, s, s); }
         const e = Math.max(2, Math.round(T * 0.04));
         ctx.fillStyle = col; ctx.fillRect(x, y + s - e, s, e);
       }
@@ -662,6 +689,15 @@
       if (b && b.count > 1 && time >= b.dispatched && time - b.dispatched < 0.18) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(x - 2, y - 2, s + 4, s + 4); ctx.restore(); }
     });
     pulses.forEach(([x, y, s, col, k]) => { ctx.strokeStyle = hexA(col, 1 - k); ctx.lineWidth = 2; const g = k * T * 0.14; ctx.strokeRect(x - g, y - g, s + 2 * g, s + 2 * g); });
+  }
+  // Give a canvas a drawing width of `w` units at its own height, with enough pixels for the screen (up to 3x), and
+  // return a cleared context in those units.
+  function fit(cv, w = 640) {
+    const h = +(cv.dataset.h || (cv.dataset.h = cv.height));
+    const k = Math.min(3, Math.max(1, Math.ceil(cv.clientWidth * (window.devicePixelRatio || 1) / w)));
+    if (cv.width !== w * k || cv.height !== h * k) { cv.width = w * k; cv.height = h * k; }
+    const ctx = cv.getContext("2d"); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, w, h);
+    return ctx;
   }
   function drawTimeline(ctx, pp, time, x0, y0, w, lane, axisMax, opts = {}) {
     const X = (s) => x0 + w * Math.min(s, axisMax) / axisMax, fs = opts.fontScale || 1;
@@ -681,6 +717,14 @@
     const px = X(time); ctx.fillStyle = AMBER; ctx.fillRect(px - 1, y0 - 7, 2, hgt + 14);
     ctx.beginPath(); ctx.moveTo(px - 5, y0 - 12); ctx.lineTo(px + 5, y0 - 12); ctx.lineTo(px, y0 - 6); ctx.fill();
   }
+  // Three moments of the comparison worth opening, each derived from the recorded times (scripts/film/story.py uses the same rules).
+  const ST = prep.static, lastTile = ST.P.tiles.reduce((a, b) => (b.e > a.e ? b : a));
+  const MOMENTS = [
+    ["When the first worker stops", Math.ceil(Math.min(...ST.P.workers.map((w) => Math.max(...ST.byW[w].map((t) => t.e)))) * 1000) / 1000],
+    ["", Math.ceil(Math.max(Sch.policies.dynamic.wall_seconds, Sch.policies.adaptive.wall_seconds) * 100) / 100],
+    ["The final tile", Math.round((lastTile.s + lastTile.e) / 2 * 100) / 100],
+  ];
+  MOMENTS[1][0] = `${ST.P.tiles.filter((t) => t.e > MOMENTS[1][1]).length} tiles left`;
   const MODES = [["static", "Static partition", ""], ["dynamic", "Fixed dynamic", "Formal trace"], ["adaptive", "Adaptive batching", "Formal trace"], ["compare", "Compare", "Three runs, one timebase"]];
   R.scheduler = {
     render(el, params) {
@@ -699,10 +743,22 @@
     update(params) {
       const p = ["static", "dynamic", "adaptive", "compare"].includes(params.policy) ? params.policy : this.policy || "static";
       if (p !== this.policy) { this.policy = p; this.build(); }
-      if (params.t !== undefined) this.time = Math.max(0, +params.t);
+      const t = parseFloat(params.t);
+      if (Number.isFinite(t)) {
+        this.time = Math.min(this.maxT(), Math.max(0, t));
+        if (this.playing && params.play !== "1") this.toggle(); // a link to a moment stops there, even during a replay
+      }
       if (params.play === "1" && !this.playing) this.toggle();
       this.frame();
     },
+    // A link to a moment should show the moment: bring the plates into view when the opener would push them off the screen.
+    arrive(params, changed) {
+      if (!changed || params.t === undefined || document.body.classList.contains("presenting")) return;
+      const body = $("#sc-body", this.el), bring = () => { if (current === "scheduler" && body.getBoundingClientRect().bottom > window.innerHeight) window.scrollTo(0, window.scrollY + (matchMedia("(max-width: 900px)").matches && $(".cmp", this.el) || $("#sc-prov", this.el)).getBoundingClientRect().top - 62); };
+      requestAnimationFrame(bring);
+    },
+    // Keep the address on the state being looked at, so a reload or a copied link returns to it. Never adds history entries.
+    keep() { if (current === "scheduler") history.replaceState(null, "", `#scheduler?policy=${this.policy}&t=${this.time.toFixed(3)}`); },
     maxT() { return this.policy === "compare" ? Math.max(...POLICIES.map((p) => prep[p].end)) : prep[this.policy].end; },
     build() {
       const el = this.el, compare = this.policy === "compare";
@@ -710,7 +766,7 @@
       this.time = Math.min(this.time, this.maxT());
       const P = Sch.policies[this.policy];
       $("#sc-prov", el).innerHTML = compare
-        ? `<span><b>${esc(Sch.alignment)}</b> Dynamic and adaptive replay the recorded dispatch trace.</span>`
+        ? `<span><b>${esc(Sch.alignment)}</b> Dynamic and adaptive replay the recorded dispatch trace; static, which has no dispatches, is reconstructed from its saved tile times.</span>`
         : `${P.classification ? cls(P.classification) : ""}<span>${this.policy === "static" ? "" : "Replayed from the recorded dispatch trace plus tile telemetry."}</span>
           <span class="edge">run ${esc(P.run_id)} · block ${P.block}, the median-time run of 7</span><span class="hide-rec">${P.sources.map(copyPath).join(" · ")}</span>`;
       const consoleHtml = `<div class="console" id="sc-console"><button class="ibtn big" id="sc-play" aria-pressed="false" aria-label="Play">${ICON.play}</button>
@@ -726,37 +782,42 @@
           <div class="tl"><canvas id="sc-tl" width="1600" height="138" aria-label="Worker timeline; click to jump"></canvas>
           <div class="legend"><span>blocks = recorded per-tile compute</span>${P.batches.length ? `<span>ticks = recorded dispatches</span>` : ""}<span>dashed outline = idle or waiting</span><span class="muted">click to jump</span></div></div>${consoleHtml}`;
       } else {
-        $("#sc-body", el).innerHTML = `<div class="cmp">${POLICIES.map((p) => `<div class="cmp-col"><h3><span>${esc(Sch.policies[p].label)}</span>${Sch.policies[p].classification ? cls(Sch.policies[p].classification) : ""}</h3><canvas class="sc-cmp" data-p="${p}" width="640" height="470"></canvas>
+        $("#sc-body", el).innerHTML = `<div class="moments" role="group" aria-label="Moments in this comparison">${MOMENTS.map(([l, t]) => `<button data-t="${t}"><span>${esc(l)}</span><small>${t.toFixed(t * 100 % 1 > 1e-6 ? 3 : 2)} s</small></button>`).join("")}</div>
+          <div class="cmp">${POLICIES.map((p) => `<div class="cmp-col"><h3><span>${esc(Sch.policies[p].label)}</span>${Sch.policies[p].classification ? cls(Sch.policies[p].classification) : ""}</h3><div class="cmp-plate"><canvas class="sc-cmp" data-p="${p}" width="640" height="360" role="img" aria-label="${esc(Sch.policies[p].label)}: tile grid"></canvas><canvas class="sc-lane" data-p="${p}" width="640" height="110" aria-hidden="true"></canvas></div>
           <div class="cmp-stat" id="sc-cmp-${p}"></div></div>`).join("")}</div>${consoleHtml}
           <div class="prog"><h3 class="h">Tiles rendered over time</h3><canvas id="sc-prog" width="1600" height="300"></canvas></div>`;
       }
-      $("#sc-play", el).addEventListener("click", () => this.toggle());
-      $("#sc-restart", el).addEventListener("click", () => { this.time = 0; this.frame(); });
+      $("#sc-play", el).addEventListener("click", () => { this.toggle(); if (!this.playing) this.keep(); });
+      $("#sc-restart", el).addEventListener("click", () => { this.time = 0; this.frame(); if (!this.playing) this.keep(); });
+      $$(".moments button", el).forEach((b) => b.addEventListener("click", () => { if (this.playing) this.toggle(); this.time = +b.dataset.t; this.frame(); this.keep(); }));
       $$("#sc-speed button", el).forEach((b) => b.addEventListener("click", () => { this.speed = +b.dataset.k; setSel(el, "#sc-speed", b.dataset.k); }));
       $("#sc-scrub", el).addEventListener("input", (e) => { this.time = +e.target.value / 1000 * this.maxT(); if (this.playing) this.toggle(); this.frame(); });
+      $("#sc-scrub", el).addEventListener("change", () => this.keep());
       const step = (dir) => {
         const evs = compare ? Array.from(new Set(POLICIES.flatMap((p) => prep[p].events))).sort((a, b) => a - b) : prep[this.policy].events;
         const n = dir > 0 ? evs.find((v) => v > this.time + 1e-7) : [...evs].reverse().find((v) => v < this.time - 1e-7);
-        if (n !== undefined) { this.time = n; this.frame(); }
+        if (n !== undefined) { if (this.playing) this.toggle(); this.time = n; this.frame(); this.keep(); }
       };
       $("#sc-prev", el).addEventListener("click", () => step(-1)); $("#sc-next", el).addEventListener("click", () => step(1));
       const tl = $("#sc-tl", el);
-      if (tl) tl.addEventListener("click", (e) => { const r = tl.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 1600; this.time = Math.max(0, Math.min(this.maxT(), (x - 130) / 1440 * 3.5)); this.frame(); });
+      if (tl) tl.addEventListener("click", (e) => { const r = tl.getBoundingClientRect(), g = this.tl, x = (e.clientX - r.left) / r.width * g.W; this.time = Math.max(0, Math.min(this.maxT(), (x - g.x0) / g.w * 3.5)); this.frame(); if (!this.playing) this.keep(); });
       requestAnimationFrame(() => inkSwitch(el));
       this.syncPlay();
     },
     syncPlay() { const b = $("#sc-play", this.el); if (!b) return; b.innerHTML = this.playing ? ICON.pause : ICON.play; b.setAttribute("aria-pressed", String(this.playing)); b.setAttribute("aria-label", this.playing ? "Pause" : "Play"); },
     toggle() {
       this.playing = !this.playing; this.syncPlay();
-      if (this.playing) { if (this.time >= this.maxT() - 1e-6) this.time = 0; this.last = performance.now(); requestAnimationFrame((ts) => this.tick(ts)); }
+      cancelAnimationFrame(this.raf); // a quick pause and play must not leave two loops running
+      if (this.playing) { if (this.time >= this.maxT() - 1e-6) this.time = 0; this.last = performance.now(); this.raf = requestAnimationFrame((ts) => this.tick(ts)); }
     },
     tick(ts) {
       if (!this.playing || current !== "scheduler") { this.playing = false; this.syncPlay(); return; }
-      this.time += (ts - this.last) / 1000 * this.speed; this.last = ts;
+      this.time += Math.max(0, ts - this.last) / 1000 * this.speed; this.last = ts;
       if (this.time >= this.maxT()) { this.time = this.maxT(); this.frame(); this.toggle(); return; }
-      this.frame(); requestAnimationFrame((t2) => this.tick(t2));
+      this.frame(); this.raf = requestAnimationFrame((t2) => this.tick(t2));
     },
     leave() { if (this.playing) this.toggle(); },
+    relayout() { this.frame(); },
     frame() {
       const el = this.el, time = this.time;
       if (!$("#sc-clock", el)) return;
@@ -764,41 +825,45 @@
       const sc = $("#sc-scrub", el); sc.value = Math.round(time / this.maxT() * 1000); sc.style.setProperty("--p", (time / this.maxT() * 100).toFixed(2) + "%");
       const big = document.documentElement.classList.contains("recording");
       if (this.policy !== "compare") {
-        const pp = prep[this.policy], ctx = $("#sc-grid", el).getContext("2d");
-        drawGrid(ctx, pp, time, this.bg, 0, 0, 80, true);
-        const tl = $("#sc-tl", el).getContext("2d"); tl.clearRect(0, 0, 1600, 138);
-        drawTimeline(tl, pp, time, 130, 22, 1440, 34, 3.5, { ticks: true, labels: true, fontScale: big ? 1.5 : 1.25 });
+        const pp = prep[this.policy], grid = $("#sc-grid", el), small = grid.clientWidth > 0 && grid.clientWidth < 700;
+        drawGrid(grid.getContext("2d"), pp, time, this.bg, 0, 0, 80, !small, this.playing);
+        const cv = $("#sc-tl", el); this.tl = small ? { W: 640, x0: 84, w: 520 } : { W: 1600, x0: 130, w: 1440 };
+        const tl = fit(cv, this.tl.W);
+        drawTimeline(tl, pp, time, this.tl.x0, 22, this.tl.w, 34, 3.5, { ticks: true, labels: true, fontScale: big ? 1.5 : small ? 1.7 : 1.25 });
         this.cards(pp, time);
       } else {
         POLICIES.forEach((p) => {
-          const pp = prep[p], t = Math.min(time, pp.end), c = $(`.sc-cmp[data-p="${p}"]`, el).getContext("2d");
-          c.clearRect(0, 0, 640, 470);
-          drawGrid(c, pp, t, this.bg, 0, 0, 40, false);
-          // Recording mode (screen capture, report figures) draws the small canvas labels larger.
-          drawTimeline(c, pp, t, big ? 100 : 66, 386, big ? 508 : 560, 22, 3.5, { labels: true, fontScale: big ? 1.8 : 1.15 });
+          const pp = prep[p], t = Math.min(time, pp.end), c = fit($(`.sc-cmp[data-p="${p}"]`, el)), l = fit($(`.sc-lane[data-p="${p}"]`, el));
+          drawGrid(c, pp, t, this.bg, 0, 0, 40, false, this.playing);
+          // Labels are drawn larger in recording mode and wherever the plate is shown small (phones).
+          const fs = big ? 1.8 : Math.min(2, Math.max(1.15, 1.02 * 640 / Math.max(1, l.canvas.clientWidth))), x0 = Math.round(30 + 34 * fs), w = 640 - x0 - Math.round(20 * fs);
+          drawTimeline(l, pp, t, x0, 22, w, 22, 3.5, { labels: true, fontScale: fs });
           const done = pp.P.tiles.filter((x) => x.e <= t).length, busy = pp.P.workers.map((w) => workerAt(pp, w, t).busy.toFixed(2));
           const asg = pp.P.batches.length ? ` · ${pp.P.batches.filter((b) => b.dispatched <= t).length} assignments` : "";
           $("#sc-cmp-" + p, el).innerHTML = t >= pp.end
             ? `<span class="fig-s done">${pp.end.toFixed(2)} s</span><span class="small soft">all 144 tiles done · busy r1 ${busy[0]} s · r2 ${busy[1]} s${asg}</span>`
-            : `<span class="fig-s">${done}</span><span class="small soft">of 144 tiles · busy r1 ${busy[0]} s · r2 ${busy[1]} s${asg}</span>`;
+            : `<span class="fig-s">${done}</span><span class="small soft">of 144 tiles · <b>${144 - done} left</b> · busy r1 ${busy[0]} s · r2 ${busy[1]} s${asg}</span>`;
         });
         this.progress(time);
       }
       if ($("#trace").classList.contains("open")) trace();
     },
     progress(time) {
-      const cv = $("#sc-prog", this.el), ctx = cv.getContext("2d"), x0 = 70, w = 1500, y0 = 22, hgt = 220, ax = 3.5;
+      const cv = $("#sc-prog", this.el); if (!cv.clientWidth) return;
+      const small = cv.clientWidth < 700, W0 = small ? 640 : 1600, ctx = fit(cv, W0), f = small ? 1.5 : 1;
+      const x0 = small ? 54 : 70, w = small ? 556 : 1500, y0 = 22, hgt = 220, ax = 3.5, step = small ? 1 : 0.5;
       const X = (s) => x0 + w * s / ax, Y = (n) => y0 + hgt - hgt * n / 144;
-      ctx.clearRect(0, 0, 1600, 300);
-      ctx.lineWidth = 1; [0, 36, 72, 108, 144].forEach((n) => { ctx.strokeStyle = n % 72 ? "rgba(27,30,33,0.07)" : "rgba(27,30,33,0.16)"; ctx.beginPath(); ctx.moveTo(x0, Y(n)); ctx.lineTo(x0 + w, Y(n)); ctx.stroke(); ctx.fillStyle = INK3; ctx.font = TF(13); ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(n, x0 - 10, Y(n)); });
-      ctx.textAlign = "center"; ctx.textBaseline = "top"; for (let s = 0; s <= ax; s += 0.5) ctx.fillText(s.toFixed(1) + " s", X(s), y0 + hgt + 10);
+      ctx.lineWidth = 1; [0, 36, 72, 108, 144].forEach((n) => { ctx.strokeStyle = n % 72 ? "rgba(27,30,33,0.07)" : "rgba(27,30,33,0.16)"; ctx.beginPath(); ctx.moveTo(x0, Y(n)); ctx.lineTo(x0 + w, Y(n)); ctx.stroke(); ctx.fillStyle = INK3; ctx.font = TF(13 * f); ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(n, x0 - 10, Y(n)); });
+      ctx.textAlign = "center"; ctx.textBaseline = "top"; for (let s = 0; s <= ax; s += step) ctx.fillText(s.toFixed(1) + " s", X(s), y0 + hgt + 10);
       POLICIES.forEach((p, i) => {
         const ends = prep[p].P.tiles.map((t) => t.e).sort((a, b) => a - b);
         ctx.strokeStyle = POLCOL[p]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); let n = 0;
         for (const e of ends) { if (e > time) break; n++; ctx.lineTo(X(e), Y(n)); }
         ctx.lineTo(X(Math.min(time, prep[p].end)), Y(n)); ctx.stroke();
-        ctx.fillStyle = POLCOL[p]; ctx.fillRect(x0 + 24 + i * 290, y0 + 4, 22, 3); ctx.fillStyle = INK; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = TF(15);
-        ctx.fillText(Sch.policies[p].label + (time >= prep[p].end ? `  ·  done ${prep[p].end.toFixed(2)} s` : ""), x0 + 54 + i * 290, y0 + 6);
+        // the key: in a row above the curves, or stacked in the empty lower right on a phone
+        const kx = small ? x0 + 250 : x0 + 24 + i * 290, ky = small ? y0 + 128 + i * 30 : y0 + 6;
+        ctx.fillStyle = POLCOL[p]; ctx.fillRect(kx, ky - 2, 22, 3); ctx.fillStyle = INK; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = TF(small ? 21 : 15);
+        ctx.fillText(Sch.policies[p].label + (time >= prep[p].end ? `  ·  done ${prep[p].end.toFixed(2)} s` : ""), kx + 30, ky);
       });
       ctx.fillStyle = AMBER; ctx.fillRect(X(Math.min(time, ax)) - 1, y0 - 4, 2, hgt + 8);
     },
@@ -1280,7 +1345,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     if (presenting >= 0) wakeHud();
-    if (k === "Escape") { if ($("#trace").classList.contains("open")) $("#trace").classList.remove("open"); else if (about.classList.contains("open")) closeAbout(); else if (nav.classList.contains("open")) nav.classList.remove("open"); else stopPresent(); return; }
+    if (k === "Escape") { if ($("#trace").classList.contains("open")) $("#trace").classList.remove("open"); else if (about.classList.contains("open")) closeAbout(); else if (nav.classList.contains("open")) dismissNav(); else stopPresent(); return; }
     if (presenting >= 0 && (k === "ArrowRight" || k === "PageDown")) { e.preventDefault(); present(presenting + 1); return; }
     if (presenting >= 0 && (k === "ArrowLeft" || k === "PageUp")) { e.preventDefault(); present(presenting - 1); return; }
     if (k === " ") { const c = R[current]; if (c && c.toggle && !tg.closest("button, a")) { e.preventDefault(); c.toggle(); } return; }
